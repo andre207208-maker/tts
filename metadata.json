@@ -1,0 +1,6 @@
+{
+  "name": "EDITH MicroTTS",
+  "description": "Original offline mathematical speech synthesis engine prototype (Phase 1) for an ESP32 desktop AI pet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
