@@ -17,55 +17,55 @@ constexpr PhonemeTarget PHONEME_TABLE[static_cast<size_t>(PhonemeId::Count)] = {
         5.0f, 5.0f, 0.0f, 5.0f,
         0.0f, false
     },
-    // VowelA (/a/ "ah" - open bright vowel)
+    // VowelA (/a/ "ah" - open back vowel, strong F1/F2 cluster)
     {
-        {730.0f, 1120.0f, 2480.0f, 3550.0f},
-        {75.0f, 95.0f, 140.0f, 190.0f},
-        {1.00f, 0.74f, 0.34f, 0.18f},
-        1.00f, 0.06f, 0.00f,
+        {710.0f, 1140.0f, 2520.0f, 3550.0f},
+        {105.0f, 115.0f, 160.0f, 200.0f},
+        {0.94f, 0.86f, 0.40f, 0.18f},
+        1.00f, 0.05f, 0.00f,
         3500.0f, 900.0f,
         14.0f, 22.0f, 0.88f, 26.0f,
-        0.95f, true
+        0.92f, true
     },
-    // VowelE (/e/ "eh" - mid front vowel)
+    // VowelE (/e/ "eh" - mid front vowel, elevated F2 clarity)
     {
-        {520.0f, 1840.0f, 2540.0f, 3620.0f},
-        {65.0f, 90.0f, 135.0f, 185.0f},
-        {0.96f, 0.78f, 0.38f, 0.20f},
-        1.00f, 0.06f, 0.00f,
+        {525.0f, 1800.0f, 2620.0f, 3650.0f},
+        {105.0f, 125.0f, 160.0f, 200.0f},
+        {0.64f, 1.00f, 0.52f, 0.22f},
+        1.00f, 0.05f, 0.00f,
         3500.0f, 900.0f,
         14.0f, 20.0f, 0.88f, 25.0f,
-        0.94f, true
+        0.96f, true
     },
-    // VowelI (/i/ "ee" - high front cute vowel)
+    // VowelI (/i/ "ee" - high front vowel, aligned F1 near H1 + bright F2/F3)
     {
-        {290.0f, 2260.0f, 3020.0f, 3820.0f},
-        {55.0f, 85.0f, 130.0f, 180.0f},
-        {0.92f, 0.80f, 0.44f, 0.24f},
-        1.00f, 0.07f, 0.00f,
+        {245.0f, 2240.0f, 2980.0f, 3850.0f},
+        {100.0f, 140.0f, 175.0f, 210.0f},
+        {0.64f, 1.00f, 0.74f, 0.30f},
+        1.00f, 0.06f, 0.00f,
         3800.0f, 900.0f,
         14.0f, 20.0f, 0.88f, 25.0f,
-        0.92f, true
+        1.00f, true
     },
-    // VowelO (/o/ "oh" - rounded mid back vowel)
+    // VowelO (/o/ "oh" - rounded mid back vowel, controlled F1/F2 Q balance)
     {
-        {480.0f, 860.0f, 2380.0f, 3420.0f},
-        {65.0f, 85.0f, 135.0f, 180.0f},
-        {1.00f, 0.70f, 0.28f, 0.14f},
-        1.00f, 0.06f, 0.00f,
+        {465.0f, 760.0f, 2420.0f, 3450.0f},
+        {110.0f, 110.0f, 155.0f, 195.0f},
+        {0.72f, 0.66f, 0.28f, 0.14f},
+        1.00f, 0.05f, 0.00f,
         3200.0f, 900.0f,
         15.0f, 22.0f, 0.88f, 28.0f,
-        0.95f, true
+        0.86f, true
     },
-    // VowelU (/u/ "oo" - high rounded vowel)
+    // VowelU (/u/ "oo" - high back rounded vowel, low F1 + suppressed mid F2)
     {
-        {310.0f, 820.0f, 2220.0f, 3320.0f},
-        {55.0f, 80.0f, 130.0f, 180.0f},
-        {0.96f, 0.62f, 0.24f, 0.12f},
-        1.00f, 0.08f, 0.00f,
+        {255.0f, 640.0f, 2240.0f, 3340.0f},
+        {100.0f, 95.0f, 150.0f, 190.0f},
+        {1.00f, 0.36f, 0.16f, 0.08f},
+        1.00f, 0.06f, 0.00f,
         3000.0f, 900.0f,
         15.0f, 22.0f, 0.86f, 28.0f,
-        0.92f, true
+        1.02f, true
     },
     // ConsM (/m/ voiced bilabial nasal murmur)
     {

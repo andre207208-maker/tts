@@ -1,0 +1,171 @@
+#include "edith_phonemes.hpp"
+
+namespace edith {
+
+namespace {
+
+// Static phoneme acoustic table stored in Flash/RODATA on ESP32 (no RAM cost).
+// Vowel targets follow V4 FixedTuned harmonic-aligned configuration; consonants preserved.
+constexpr PhonemeTarget PHONEME_TABLE[static_cast<size_t>(PhonemeId::Count)] = {
+    // Silence
+    {
+        {500.0f, 1500.0f, 2500.0f, 3500.0f},
+        {100.0f, 120.0f, 160.0f, 200.0f},
+        {0.0f, 0.0f, 0.0f, 0.0f},
+        0.0f, 0.0f, 0.0f,
+        3000.0f, 800.0f,
+        5.0f, 5.0f, 0.0f, 5.0f,
+        0.0f, false
+    },
+    // VowelA (/a/ "ah" - open back vowel, F1->H3 & F2->H5)
+    {
+        {680.0f, 1120.0f, 2480.0f, 3500.0f},
+        {120.0f, 140.0f, 190.0f, 240.0f},
+        {0.92f, 0.88f, 0.36f, 0.16f},
+        1.00f, 0.05f, 0.00f,
+        3500.0f, 900.0f,
+        14.0f, 22.0f, 0.88f, 26.0f,
+        0.92f, true
+    },
+    // VowelE (/e/ "eh" - mid front vowel, F1->H2 & wide F2->H8)
+    {
+        {475.0f, 1800.0f, 2580.0f, 3650.0f},
+        {125.0f, 180.0f, 220.0f, 260.0f},
+        {0.76f, 0.96f, 0.48f, 0.20f},
+        1.00f, 0.05f, 0.00f,
+        3500.0f, 900.0f,
+        14.0f, 20.0f, 0.88f, 25.0f,
+        0.94f, true
+    },
+    // VowelI (/i/ "ee" - high front vowel, damped F1 & wide bright F2/F3 cluster)
+    {
+        {240.0f, 2200.0f, 2900.0f, 3800.0f},
+        {95.0f, 240.0f, 280.0f, 300.0f},
+        {0.42f, 1.00f, 0.82f, 0.32f},
+        1.00f, 0.06f, 0.00f,
+        3800.0f, 900.0f,
+        14.0f, 20.0f, 0.88f, 25.0f,
+        0.96f, true
+    },
+    // VowelO (/o/ "oh" - rounded mid back vowel, F1->H2 & restored F2->H4)
+    {
+        {450.0f, 830.0f, 2380.0f, 3420.0f},
+        {120.0f, 145.0f, 200.0f, 240.0f},
+        {0.84f, 0.62f, 0.22f, 0.12f},
+        1.00f, 0.05f, 0.00f,
+        3200.0f, 900.0f,
+        15.0f, 22.0f, 0.88f, 28.0f,
+        0.96f, true
+    },
+    // VowelU (/u/ "oo" - high back rounded vowel, dominant F1->H1 & suppressed F2)
+    {
+        {245.0f, 650.0f, 2220.0f, 3340.0f},
+        {95.0f, 110.0f, 180.0f, 220.0f},
+        {1.00f, 0.30f, 0.10f, 0.05f},
+        1.00f, 0.06f, 0.00f,
+        3000.0f, 900.0f,
+        15.0f, 22.0f, 0.86f, 28.0f,
+        0.86f, true
+    },
+    // ConsM (/m/ voiced bilabial nasal murmur)
+    {
+        {265.0f, 1080.0f, 2200.0f, 3200.0f},
+        {50.0f, 110.0f, 160.0f, 210.0f},
+        {0.90f, 0.24f, 0.12f, 0.06f},
+        0.92f, 0.04f, 0.00f,
+        2800.0f, 900.0f,
+        12.0f, 16.0f, 0.74f, 18.0f,
+        0.72f, true
+    },
+    // ConsN (/n/ voiced alveolar nasal murmur)
+    {
+        {280.0f, 1460.0f, 2450.0f, 3380.0f},
+        {50.0f, 115.0f, 165.0f, 210.0f},
+        {0.88f, 0.28f, 0.14f, 0.08f},
+        0.92f, 0.04f, 0.00f,
+        3000.0f, 900.0f,
+        12.0f, 15.0f, 0.74f, 18.0f,
+        0.72f, true
+    },
+    // ConsL (/l/ voiced liquid)
+    {
+        {340.0f, 1180.0f, 2650.0f, 3550.0f},
+        {60.0f, 95.0f, 145.0f, 195.0f},
+        {0.92f, 0.56f, 0.26f, 0.12f},
+        0.98f, 0.05f, 0.00f,
+        3200.0f, 900.0f,
+        12.0f, 15.0f, 0.80f, 20.0f,
+        0.84f, true
+    },
+    // ConsZ (/z/ voiced sibilant fricative: voiced buzz + crisp frication)
+    {
+        {265.0f, 1620.0f, 2580.0f, 3600.0f},
+        {55.0f, 110.0f, 160.0f, 210.0f},
+        {0.78f, 0.42f, 0.22f, 0.12f},
+        0.76f, 0.05f, 0.58f,
+        4900.0f, 1200.0f,
+        12.0f, 15.0f, 0.80f, 18.0f,
+        0.78f, true
+    },
+    // ConsS (/s/ unvoiced crisp sibilant)
+    {
+        {400.0f, 1700.0f, 2700.0f, 3900.0f},
+        {100.0f, 140.0f, 180.0f, 220.0f},
+        {0.05f, 0.12f, 0.15f, 0.20f},
+        0.00f, 0.04f, 0.96f,
+        5500.0f, 1250.0f,
+        14.0f, 16.0f, 0.82f, 20.0f,
+        0.52f, false
+    },
+    // ConsSh (/sh/ soft unvoiced shush)
+    {
+        {380.0f, 1950.0f, 2650.0f, 3500.0f},
+        {95.0f, 130.0f, 160.0f, 200.0f},
+        {0.06f, 0.20f, 0.24f, 0.16f},
+        0.00f, 0.08f, 0.92f,
+        2850.0f, 950.0f,
+        16.0f, 18.0f, 0.82f, 22.0f,
+        0.58f, false
+    },
+    // ConsH (/h/ soft unvoiced breathy aspirate through vocal tract)
+    {
+        {520.0f, 1450.0f, 2500.0f, 3550.0f},
+        {90.0f, 130.0f, 180.0f, 240.0f},
+        {0.55f, 0.65f, 0.40f, 0.22f},
+        0.00f, 0.85f, 0.15f,
+        3600.0f, 1400.0f,
+        14.0f, 16.0f, 0.72f, 18.0f,
+        0.60f, true
+    }
+};
+
+} // namespace
+
+const PhonemeTarget& get_phoneme_target(PhonemeId id) {
+    const size_t idx = static_cast<size_t>(id);
+    if (idx >= static_cast<size_t>(PhonemeId::Count)) {
+        return PHONEME_TABLE[0];
+    }
+    return PHONEME_TABLE[idx];
+}
+
+const char* phoneme_name(PhonemeId id) {
+    switch (id) {
+        case PhonemeId::Silence: return "SIL";
+        case PhonemeId::VowelA:  return "/a/";
+        case PhonemeId::VowelE:  return "/e/";
+        case PhonemeId::VowelI:  return "/i/";
+        case PhonemeId::VowelO:  return "/o/";
+        case PhonemeId::VowelU:  return "/u/";
+        case PhonemeId::ConsM:   return "/m/";
+        case PhonemeId::ConsN:   return "/n/";
+        case PhonemeId::ConsL:   return "/l/";
+        case PhonemeId::ConsZ:   return "/z/";
+        case PhonemeId::ConsS:   return "/s/";
+        case PhonemeId::ConsSh:  return "/sh/";
+        case PhonemeId::ConsH:   return "/h/";
+        default:                 return "?";
+    }
+}
+
+} // namespace edith

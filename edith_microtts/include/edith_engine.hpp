@@ -54,6 +54,7 @@ private:
     bool has_state_ = false;
     float vibrato_phase_ = 0.0f;
     float cur_pitch_hz_ = 272.0f;
+    float prev_glottal_ = 0.0f;
 
     // Updates biquad filter coefficients from smoothed state
     void update_filters_from_state(const PhonemeTarget& target);

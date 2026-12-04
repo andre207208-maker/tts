@@ -4,6 +4,7 @@
 namespace edith {
 
 namespace {
+constexpr float PI_F = 3.14159265358979323846f;
 constexpr float TWO_PI_F = 6.28318530717958647692f;
 
 float lerpf(float a, float b, float t) {
@@ -71,6 +72,7 @@ void EdithEngine::reset_state() {
     has_state_ = false;
     vibrato_phase_ = 0.0f;
     cur_pitch_hz_ = active_voice_.pitch;
+    prev_glottal_ = 0.0f;
 }
 
 void EdithEngine::update_filters_from_state(const PhonemeTarget& state) {
@@ -90,19 +92,26 @@ float EdithEngine::step_sample(const PhonemeTarget& state, float pitch_hz, float
     const float vib_depth = 0.005f + 0.015f * clampf(active_voice_.emotion_level, 0.0f, 1.0f);
 
     const float glottal = osc_.process(pitch_hz, active_voice_.brightness, vibrato_phase_, vib_depth);
+    // First-order lip radiation pre-emphasis (+6 dB/oct) balances glottal rolloff
+    // so F2 and F3 vowel cues retain acoustic definition against F1/H1.
+    const float glottal_rad = glottal - 0.72f * prev_glottal_;
+    prev_glottal_ = glottal;
+
     const float white_noise = noise_.next_white();
     const float shaped_noise = noise_.next_shaped(active_voice_.brightness);
 
-    // Vocal tract excitation = voiced glottal pulse + breathy aspiration noise
+    // Vocal tract excitation = radiated glottal pulse + breathy aspiration noise
     const float breath_amt = clampf(state.aspiration + active_voice_.breathiness * state.voicing, 0.0f, 1.0f);
-    const float tract_in = state.voicing * glottal + breath_amt * 0.42f * shaped_noise;
+    const float tract_in = state.voicing * glottal_rad + breath_amt * 0.42f * shaped_noise;
 
-    // Parallel formant resonator bank (F1..F4)
+    // Parallel formant resonator bank (F1..F4) with alternating polarity (+F1 - F2 + F3 - F4)
+    // to prevent 180-degree inter-formant phase cancellation notches.
     float formant_sum = 0.0f;
     for (size_t i = 0; i < NUM_FORMANTS; ++i) {
-        formant_sum += state.f_amp[i] * formants_[i].process(tract_in);
+        const float sign = (i & 1u) ? -1.0f : 1.0f;
+        formant_sum += sign * state.f_amp[i] * formants_[i].process(tract_in);
     }
-    formant_sum *= 2.35f;
+    formant_sum *= 4.80f;
 
     // Unvoiced / fricative path through high-frequency bandpass shaper
     const float fric_out = state.frication * 0.55f * fricative_filter_.process(white_noise);
@@ -171,6 +180,9 @@ size_t EdithEngine::render_sequence(const PhonemeEvent* events,
         if (trans_samples == 0u) {
             trans_samples = 1u;
         }
+        const uint32_t tail_start = (total_samples > trans_samples)
+                                        ? (total_samples - trans_samples)
+                                        : 0u;
 
         // Mode-dependent expressive pitch bend
         float mode_end_bias = 1.0f;
@@ -194,7 +206,7 @@ size_t EdithEngine::render_sequence(const PhonemeEvent* events,
                                       : 1.0f;
 
             // Smooth raised-cosine coarticulation curve
-            const float smooth_t = 0.5f * (1.0f - std::cos(3.14159265f * trans_t));
+            const float smooth_t = 0.5f * (1.0f - std::cos(PI_F * trans_t));
             cur_state_ = lerp_target(start_state, target, smooth_t);
             update_filters_from_state(cur_state_);
 
@@ -207,17 +219,37 @@ size_t EdithEngine::render_sequence(const PhonemeEvent* events,
 
             for (uint32_t b = 0; b < block_len; ++b) {
                 float env_val = env_.next();
-                // Keep coarticulated transitions connected without dropping to silence mid-word
+
+                // Smooth raised-cosine head/tail floor blending to avoid step discontinuities
+                // without compounding boosts if head and tail windows overlap on tiny segments.
+                float head_blend = 0.0f;
                 if (cur_is_sound && prev_is_sound && i < trans_samples) {
-                    env_val = 0.58f + 0.42f * env_val;
-                }
-                if (cur_is_sound && next_is_sound && (i + block_len >= total_samples - trans_samples)) {
-                    env_val = 0.58f + 0.42f * env_val;
+                    const float head_t = static_cast<float>(i) / static_cast<float>(trans_samples);
+                    head_blend = 0.5f * (1.0f + std::cos(PI_F * head_t));
                 }
 
-                const float sample_f = (ev.phoneme == PhonemeId::Silence)
-                                           ? 0.0f
-                                           : step_sample(cur_state_, cur_pitch_hz_, env_val * stress);
+                float tail_blend = 0.0f;
+                if (cur_is_sound && next_is_sound && i >= tail_start) {
+                    const uint32_t tail_len = total_samples - tail_start;
+                    const float tail_t = (tail_len > 1u)
+                                             ? (static_cast<float>(i - tail_start) /
+                                                static_cast<float>(tail_len - 1u))
+                                             : 1.0f;
+                    tail_blend = 0.5f * (1.0f - std::cos(PI_F * tail_t));
+                }
+
+                const float edge_blend = (head_blend > tail_blend) ? head_blend : tail_blend;
+                if (edge_blend > 0.0f) {
+                    const float floor_env = 0.58f + 0.42f * env_val;
+                    env_val = lerpf(env_val, floor_env, edge_blend);
+                }
+
+                float sample_f = 0.0f;
+                if (ev.phoneme == PhonemeId::Silence) {
+                    prev_glottal_ = 0.0f;
+                } else {
+                    sample_f = step_sample(cur_state_, cur_pitch_hz_, env_val * stress);
+                }
 
                 const float clamped = clampf(sample_f, -0.999f, 0.999f);
                 out_pcm[written++] = static_cast<int16_t>(clamped * 32767.0f);
